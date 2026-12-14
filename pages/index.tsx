@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { AlertCircle, Lock, Trophy, ArrowRight, Hammer, Clock, Calendar } from 'lucide-react';
-import axios from 'axios';
+import { NFL_TEAMS } from '../lib/nflTeams';
 import ScoreBoard from '../components/simulation/ScoreBoard';
 import Commentary from '../components/simulation/Commentary';
 import GameEvents from '../components/simulation/GameEvents';
@@ -12,8 +12,6 @@ import GameLogic from '../components/simulation/GameLogic';
 import SportsAnalysisButton from '../components/SportsAnalysisButton';
 import WeatherInfo from 'components/simulation/WeatherInfo';
 import CrowdExcitement from 'components/simulation/CrowdExcitement';
-
-const ESPN_NFL_TEAMS_API = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams';
 
 interface Team {
     name: string;
@@ -73,24 +71,13 @@ const HomePage: React.FC = () => {
     const [crowd, setCrowd] = useState<number>(0);
 
     useEffect(() => {
-        const fetchTeams = async () => {
-            try {
-                const response = await axios.get(ESPN_NFL_TEAMS_API);
-                const teamData = response.data.sports[0].leagues[0].teams.map((team: any) => ({
-                    name: team.team.displayName,
-                    abbreviation: team.team.abbreviation,
-                    color: `#${team.team.color}`,
-                    logo: team.team.logos[0].href,
-                    offense: Math.floor(Math.random() * 20) + 70,
-                    defense: Math.floor(Math.random() * 20) + 70,
-                    specialTeams: Math.floor(Math.random() * 20) + 70,
-                }));
-                setTeams(teamData);
-            } catch (error) {
-                console.error('Error fetching NFL teams:', error);
-            }
-        };
-        fetchTeams();
+        const teamData: Team[] = NFL_TEAMS.map((team) => ({
+            ...team,
+            offense: Math.floor(Math.random() * 20) + 70,
+            defense: Math.floor(Math.random() * 20) + 70,
+            specialTeams: Math.floor(Math.random() * 20) + 70,
+        }));
+        setTeams(teamData);
     }, []);
 
     useEffect(() => {
@@ -152,9 +139,9 @@ const HomePage: React.FC = () => {
                     <Image
                         src="/LOCK.png"
                         alt="Lock & Hammer Picks"
-                        width={1000} // Adjust width as needed
-                        height={300} // Adjust height as needed
-                        className="block mx-auto"
+                        width={1328}
+                        height={170}
+                        className="block mx-auto h-auto w-full max-w-[500px]"
                     />
                     <span className="block h-1 w-full bg-gradient-to-r from-yellow-400 via-orange-500 to-red-600 rounded-lg shadow-sm mt-3"></span>
                 </h1>
