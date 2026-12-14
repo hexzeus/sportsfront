@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
-import axios from 'axios';
-import Image from 'next/image'; // Import the Next.js Image component
+import Image from 'next/image';
+import { Bet } from '../../lib/types';
+import { createBet, fetchBetById, updateBet, uploadTicketImage, isAdmin } from '../../lib/api';
+import { supabase } from '../../lib/supabase';
 import { motion } from 'framer-motion';
 import { FaUpload, FaArrowLeft } from 'react-icons/fa';
 import { Flame, AlertTriangle, CheckCircle } from 'lucide-react';
@@ -23,119 +25,50 @@ export default function CreateTicketByImage() {
         opponent: "Default Opponent",
         amount: 100, // Auto-filled default amount
         odds: "+100", // Default odds
-        date: new Date().toISOString().split('T')[0], // Current date
-        result: "pending", // Default result
+        date: new Date(), // Current date
+        result: "pending" as const, // Default result
         betType: "Moneyline", // Default bet type
         ticketCost: 10, // Default ticket cost
         payout: 200 // Default payout
     };
 
-    // If ticketId exists, switch to update mode and fetch the ticket data
     useEffect(() => {
-        if (ticketId) {
-            setIsUpdateMode(true);
-            fetchTicket(ticketId as string);
-        }
-    }, [ticketId]);
-
-    const fetchTicket = async (id: string) => {
-        try {
-            const { data } = await axios.get(
-                `https://sportsback.onrender.com/api/get-ticket/${id}`
-            );
-            setImageUrl(data.description);
-            setTeam(data.team || ''); // Set the team name to the fetched ticket data or empty string
-        } catch (err) {
-            setError('Failed to load ticket details.');
-        }
-    };
+        const initialize = async () => {
+            const { data } = await supabase.auth.getSession();
+            if (!data.session || !(await isAdmin())) { router.replace('/admin/login'); return; }
+            if (ticketId) {
+                setIsUpdateMode(true);
+                try {
+                    const ticket = await fetchBetById(Number(ticketId));
+                    setImageUrl(ticket.description || null);
+                    setTeam(ticket.team || '');
+                } catch { setError('Failed to load ticket details.'); }
+            }
+        };
+        void initialize();
+    }, [ticketId, router]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        let uploadedImageUrl = imageUrl;
-
-        // Retrieve the token from localStorage or sessionStorage
-        const token = localStorage.getItem('adminToken');
-
-        if (!token) {
-            setError("Admin token not found. Please log in again.");
-            return;
-        }
-
-        // If the user uploads a new image, upload it to S3
-        if (imageFile) {
-            try {
-                const { data: uploadURL } = await axios.post(
-                    'https://sportsback.onrender.com/api/s3/get-upload-url',
-                    {
-                        fileName: imageFile.name,
-                        fileType: imageFile.type,
-                    },
-                    {
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                        },
-                    }
-                );
-
-                await axios.put(uploadURL, imageFile, {
-                    headers: {
-                        'Content-Type': imageFile.type,
-                    },
-                });
-
-                // Store the uploaded image URL
-                uploadedImageUrl = uploadURL.split('?')[0];
-            } catch (err) {
-                setError('Failed to upload image.');
-                return;
-            }
-        }
-
-        // Ensure the team field is filled
-        if (!team.trim()) {
-            setError("Team name is required.");
-            return;
-        }
-
-        // Create the payload with the custom team name and the uploaded image URL
-        const payload = {
-            team, // Use the custom team input
-            ...autoFilledFields, // These hidden fields are sent along with the image URL
-            description: uploadedImageUrl, // Store image URL in the description field
-        };
-
+        if (!team.trim()) { setError('Team name is required.'); return; }
+        setError('');
         try {
+            let uploadedImageUrl = imageUrl || undefined;
+            if (imageFile) uploadedImageUrl = await uploadTicketImage(imageFile);
+            if (!uploadedImageUrl) { setError('Choose a ticket image to upload.'); return; }
+            const payload = { team: team.trim(), ...autoFilledFields, description: uploadedImageUrl };
             if (isUpdateMode) {
-                // If in update mode, update the ticket
-                await axios.put(
-                    `https://sportsback.onrender.com/api/update-ticket/${ticketId}`,
-                    payload,
-                    {
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                        },
-                    }
-                );
+                const existing = await fetchBetById(Number(ticketId));
+                await updateBet(existing.id, { ...existing, ...payload });
                 setSuccess('Ticket successfully updated!');
             } else {
-                // Otherwise, create a new ticket
-                await axios.post(
-                    'https://sportsback.onrender.com/api/tickets/create-ticket',
-                    payload,
-                    {
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                        },
-                    }
-                );
+                await createBet(payload);
                 setSuccess('Ticket successfully created!');
+                setImageFile(null);
             }
-
-            setError('');
         } catch (err) {
-            setError('Failed to submit ticket.');
+            setError(err instanceof Error ? err.message : 'Failed to submit ticket.');
             setSuccess('');
         }
     };
@@ -211,13 +144,7 @@ export default function CreateTicketByImage() {
                             animate={{ opacity: 1, scale: 1 }}
                             transition={{ duration: 0.3 }}
                         >
-                            <Image
-                                src={imageUrl}
-                                alt="Ticket Image"
-                                width={500}
-                                height={500}
-                                className="rounded-lg shadow-xl"
-                            />
+                            <Image src={imageUrl} alt="Ticket Image" width={1000} height={1000} unoptimized className="max-h-[32rem] max-w-full rounded-lg shadow-xl object-contain" />
                         </motion.div>
                     )}
 

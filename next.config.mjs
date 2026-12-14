@@ -10,6 +10,12 @@ const nextConfig = {
             },
             {
                 protocol: 'https',
+                hostname: 'izaggkjzxjjlcrrmpbnx.supabase.co',
+                port: '',
+                pathname: '/storage/v1/object/public/ticket-images/**',
+            },
+            {
+                protocol: 'https',
                 hostname: 'a.espncdn.com',  // ESPN images hostname
                 port: '',
                 pathname: '/**',  // This allows any image path from this domain

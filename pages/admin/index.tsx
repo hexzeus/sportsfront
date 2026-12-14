@@ -5,6 +5,8 @@ import { Flame, Edit, Trash2, LogOut, Plus, AlertTriangle } from 'lucide-react';
 import BetForm from '../../components/BetForm';
 import { fetchBets, createBet, updateBet, deleteBet } from '../../lib/api';
 import { Bet } from '../../lib/types';
+import { supabase } from '../../lib/supabase';
+import { isAdmin } from '../../lib/api';
 
 export default function AdminPanel() {
     const [bets, setBets] = useState<Bet[]>([]);
@@ -13,12 +15,20 @@ export default function AdminPanel() {
     const router = useRouter();
 
     useEffect(() => {
-        const token = localStorage.getItem('adminToken');
-        if (!token) {
-            router.push('/admin/login');
-        } else {
-            loadBets();
-        }
+        let mounted = true;
+        const checkSession = async () => {
+            const { data } = await supabase.auth.getSession();
+            if (!data.session) { router.replace('/admin/login'); return; }
+            try {
+                if (!(await isAdmin())) { await supabase.auth.signOut(); router.replace('/admin/login'); return; }
+                if (mounted) await loadBets();
+            } catch { if (mounted) { setError('Supabase admin access is not configured.'); setLoading(false); } }
+        };
+        void checkSession();
+        const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+            if (!session) router.replace('/admin/login');
+        });
+        return () => { mounted = false; listener.subscription.unsubscribe(); };
     }, [router]);
 
     const loadBets = async () => {
@@ -33,15 +43,8 @@ export default function AdminPanel() {
     };
 
     const handleCreateBet = async (bet: Omit<Bet, 'id'>) => {
-        const token = localStorage.getItem('adminToken');
-        if (!token) {
-            setError('You must be logged in to create bets.');
-            router.push('/admin/login');
-            return;
-        }
-
         try {
-            await createBet(bet, token);
+            await createBet(bet);
             loadBets();
         } catch (err) {
             setError('Failed to create bet.');
@@ -49,15 +52,8 @@ export default function AdminPanel() {
     };
 
     const handleUpdateBet = async (updatedBet: Bet) => {
-        const token = localStorage.getItem('adminToken');
-        if (!token) {
-            setError('You must be logged in to update bets.');
-            router.push('/admin/login');
-            return;
-        }
-
         try {
-            await updateBet(updatedBet.id, updatedBet, token);
+            await updateBet(updatedBet.id, updatedBet);
             loadBets();
         } catch (err) {
             setError('Failed to update bet.');
@@ -65,23 +61,16 @@ export default function AdminPanel() {
     };
 
     const handleDeleteBet = async (id: number) => {
-        const token = localStorage.getItem('adminToken');
-        if (!token) {
-            setError('You must be logged in to delete bets.');
-            router.push('/admin/login');
-            return;
-        }
-
         try {
-            await deleteBet(id, token);
+            await deleteBet(id);
             loadBets();
         } catch (err) {
             setError('Failed to delete bet.');
         }
     };
 
-    const handleLogout = () => {
-        localStorage.removeItem('adminToken');
+    const handleLogout = async () => {
+        await supabase.auth.signOut();
         router.push('/');
     };
 

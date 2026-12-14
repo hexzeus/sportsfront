@@ -6,7 +6,7 @@ import { Bet } from '../lib/types';
 import { FaDollarSign, FaChartLine, FaCalendarAlt, FaClipboardList, FaTrophy } from 'react-icons/fa';
 
 interface BetFormProps {
-    onSubmit: (bet: Omit<Bet, 'id'>, token: string) => Promise<void>;
+    onSubmit: (bet: Omit<Bet, 'id'>) => Promise<void>;
     initialData?: Partial<Bet>;
 }
 
@@ -117,12 +117,6 @@ export default function BetForm({ onSubmit, initialData = {} }: BetFormProps) {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        const token = localStorage.getItem("adminToken");
-        if (!token) {
-            setError("You must be logged in as admin to submit bets.");
-            return;
-        }
-
         const finalAmount = customAmount ? parseFloat(customAmount) : parseFloat(amount.toString());
         const finalOdds = customOdds || odds;
         const finalBetType = customBetType || betType;
@@ -143,7 +137,7 @@ export default function BetForm({ onSubmit, initialData = {} }: BetFormProps) {
         };
 
         try {
-            await onSubmit(bet, token);
+            await onSubmit(bet);
             setSuccess("Bet successfully submitted!");
             setError("");
             resetForm();
