@@ -4,44 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Flame, Trophy, Newspaper, Loader, Shirt, Dumbbell, Dribbble, Disc } from 'lucide-react';
 import Image from 'next/image'; // Import the Next.js Image component
 
-// API Endpoints and icons for each sport
-const endpoints = {
-    nfl: {
-        scores: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard',
-        news: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/news',
-        teams: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams',
-    },
-    mlb: {
-        scores: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard',
-        news: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/news',
-        teams: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/teams',
-    },
-    nba: {
-        scores: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard',
-        news: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news',
-        teams: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams',
-    },
-    nhl: {
-        scores: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard',
-        news: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/news',
-        teams: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/teams',
-    },
-    college_football: {
-        scores: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard',
-        news: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/news',
-        teams: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams',
-    },
-    college_basketball: {
-        scores: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard',
-        news: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/news',
-        teams: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams',
-    },
-    soccer: {
-        scores: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard',
-        news: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/news',
-        teams: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/teams',
-    },
-};
+const sports = ['nfl', 'mlb', 'nba', 'nhl', 'college_football', 'college_basketball', 'soccer'] as const;
+type Sport = (typeof sports)[number];
 
 // Icons for each sport
 const sportIcons = {
@@ -55,7 +19,7 @@ const sportIcons = {
 };
 
 export default function ScoresPage() {
-    const [activeSport, setActiveSport] = useState<keyof typeof endpoints>('nfl');
+    const [activeSport, setActiveSport] = useState<Sport>('nfl');
     const [scores, setScores] = useState<any[]>([]);
     const [news, setNews] = useState<any[]>([]);
     const [teams, setTeams] = useState<any[]>([]);
@@ -65,15 +29,12 @@ export default function ScoresPage() {
         const fetchData = async () => {
             try {
                 setLoading(true);
-                const [scoresResponse, newsResponse, teamsResponse] = await Promise.all([
-                    axios.get(endpoints[activeSport].scores),
-                    axios.get(endpoints[activeSport].news),
-                    axios.get(endpoints[activeSport].teams),
-                ]);
-
-                setScores(scoresResponse.data.events || []);
-                setNews(newsResponse.data.articles || []);
-                setTeams(teamsResponse.data.sports[0].leagues[0].teams.map((t: any) => t.team) || []);
+                const { data } = await axios.get('/api/sports-data', {
+                    params: { sport: activeSport },
+                });
+                setScores(data.scores || []);
+                setNews(data.news || []);
+                setTeams(data.teams || []);
             } catch (error) {
                 console.error('Error fetching data:', error);
             } finally {
@@ -108,7 +69,7 @@ export default function ScoresPage() {
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.2, duration: 0.5 }}
                 >
-                    {Object.keys(endpoints).map((sportKey) => {
+                    {sports.map((sportKey) => {
                         const SportIcon = sportIcons[sportKey as keyof typeof sportIcons];
                         return (
                             <motion.button
@@ -117,7 +78,7 @@ export default function ScoresPage() {
                                     ? 'bg-gradient-to-r from-blue-500 to-gray-500 text-gray-100'
                                     : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
                                     }`}
-                                onClick={() => setActiveSport(sportKey as keyof typeof endpoints)}
+                                onClick={() => setActiveSport(sportKey)}
                                 whileHover={{ scale: 1.05 }}
                                 whileTap={{ scale: 0.95 }}
                             >
